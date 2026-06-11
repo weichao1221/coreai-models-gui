@@ -35,6 +35,7 @@ from coreai_models.export.compiler import (
     apply_mlir_quantization,
 )
 from coreai_models.export.metadata import build_aimodel_metadata
+from coreai_models.model_sources import ModelSource, resolve_model_source
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,10 @@ class DiffusionExportConfig:
     compute_precision: str = "float16"
     compression: str = "none"
     overwrite: bool = False
+    model_source: ModelSource = "huggingface"
+    model_cache_dir: str | None = None
+    local_files_only: bool = False
+    model_load_path: str | None = None
 
 
 def export_diffusion(config: DiffusionExportConfig) -> dict[str, str]:
@@ -72,8 +77,16 @@ async def _async_export_diffusion(config: DiffusionExportConfig) -> dict[str, st
     model_dtype = precision_map.get(config.compute_precision, torch.float32)
 
     # 1. Determine pipeline type and load HF pipeline
+    model_reference = config.model_load_path or str(
+        resolve_model_source(
+            config.hf_model_id,
+            source=config.model_source,
+            cache_dir=config.model_cache_dir,
+            local_files_only=config.local_files_only,
+        )
+    )
     pipeline_type = get_pipeline_type(config.hf_model_id)
-    hf_pipe = _load_hf_pipeline(config.hf_model_id, pipeline_type, model_dtype)
+    hf_pipe = _load_hf_pipeline(model_reference, pipeline_type, model_dtype)
 
     registry = get_component_registry(hf_pipe, pipeline_type=pipeline_type)
     component_names = config.components or list(registry.keys())
@@ -134,7 +147,13 @@ async def _async_export_diffusion(config: DiffusionExportConfig) -> dict[str, st
     if pipeline_type == "flux2":
         _save_flux2_sidecar_assets(hf_pipe, output_path, overwrite=config.overwrite)
     else:
-        _save_tokenizer(config.hf_model_id, output_path, hf_pipe, overwrite=config.overwrite)
+        _save_tokenizer(
+            config.hf_model_id,
+            output_path,
+            hf_pipe,
+            overwrite=config.overwrite,
+            source_model_id=model_reference,
+        )
 
     # 4. Write pipeline.json
     _write_pipeline_json(hf_pipe, config.hf_model_id, pipeline_type, output_path)
@@ -252,7 +271,13 @@ def _save_flux2_sidecar_assets(hf_pipe: Any, output_path: Path, overwrite: bool)
         logger.warning(f"Could not save VAE BN stats: {e}")
 
 
-def _save_tokenizer(model_id: str, output_path: Path, hf_pipe: Any, overwrite: bool) -> None:
+def _save_tokenizer(
+    model_id: str,
+    output_path: Path,
+    hf_pipe: Any,
+    overwrite: bool,
+    source_model_id: str | None = None,
+) -> None:
     """Save the tokenizer subdirs the model needs.
 
     SD 1.x/2.x: just `tokenizer/`. SD3: also `tokenizer_2/` (CLIP-G). T5
@@ -271,16 +296,25 @@ def _save_tokenizer(model_id: str, output_path: Path, hf_pipe: Any, overwrite: b
 
         logger.info(f"Saving {subdir}...")
         try:
-            try:
-                model_dir = Path(
-                    snapshot_download(
-                        model_id,
-                        allow_patterns=[f"{subdir}/*"],
-                        local_files_only=True,
+            source_path = Path(source_model_id or model_id).expanduser()
+            if source_path.exists():
+                model_dir = source_path
+            else:
+                try:
+                    model_dir = Path(
+                        snapshot_download(
+                            source_model_id or model_id,
+                            allow_patterns=[f"{subdir}/*"],
+                            local_files_only=True,
+                        )
                     )
-                )
-            except Exception:
-                model_dir = Path(snapshot_download(model_id, allow_patterns=[f"{subdir}/*"]))
+                except Exception:
+                    model_dir = Path(
+                        snapshot_download(
+                            source_model_id or model_id,
+                            allow_patterns=[f"{subdir}/*"],
+                        )
+                    )
 
             src_dir = model_dir / subdir
             if not src_dir.exists():

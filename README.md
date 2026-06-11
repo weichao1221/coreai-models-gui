@@ -52,6 +52,28 @@ uv run coreai.model.registry --list-models
 
 Run `uv run coreai.model.registry --help` for details.
 
+## GUI model export
+
+This checkout also includes a macOS SwiftUI front end for the export and run
+commands:
+
+```bash
+swift run coreai-gui
+```
+
+To build a normal macOS `.app` bundle:
+
+```bash
+./scripts/build_coreai_gui_app.sh
+open "exports/CoreAI Models GUI.app"
+```
+
+The GUI reads the model registry, checks local dependencies, and lets you choose
+the model download source. HuggingFace is the default source; ModelScope is
+available as an alternate source for regions where HuggingFace is unreliable.
+Keep "local files only" enabled to reuse cached model files without contacting
+the remote source, or disable it when you intentionally want to download.
+
 ## Agent Skills
 
 This repo includes a plugin with skills to enable coding agents to use Core AI like an expert.
@@ -147,3 +169,7 @@ Use the [issue templates](../../issues/new/choose) to get started.
 ## License
 
 This project is licensed under the [BSD 3-Clause License](LICENSE).
+
+This fork also contains GPL-3.0-only additions for the SwiftUI GUI, ModelScope
+download-source support, local-cache wrappers, and packaging scripts. See
+[`LICENSING.md`](LICENSING.md) for the mixed-license details.

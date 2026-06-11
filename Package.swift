@@ -35,6 +35,12 @@ let package = Package(
                 "CoreAIObjectDetector"
             ]
         ),
+        .executable(
+            name: "coreai-gui",
+            targets: [
+                "coreai-gui"
+            ]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.2.0"),
@@ -159,6 +165,14 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
             path: "swift/Sources/Tools/benchmark",
+            swiftSettings: [
+                .enableUpcomingFeature("MemberImportVisibility")
+            ]
+        ),
+        .executableTarget(
+            name: "coreai-gui",
+            dependencies: [],
+            path: "swift/Sources/Tools/coreai-gui",
             swiftSettings: [
                 .enableUpcomingFeature("MemberImportVisibility")
             ]

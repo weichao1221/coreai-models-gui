@@ -83,6 +83,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output image resolution. Overrides the platform default.",
     )
     parser.add_argument(
+        "--model-source",
+        choices=["huggingface", "modelscope"],
+        default="huggingface",
+        help="Remote source for model files (default: huggingface).",
+    )
+    parser.add_argument(
+        "--model-cache-dir",
+        default=None,
+        help="Optional cache directory for downloaded model files.",
+    )
+    parser.add_argument(
+        "--local-files-only",
+        action="store_true",
+        help="Use already cached local files and do not contact the remote source.",
+    )
+    parser.add_argument(
         "--low-memory",
         action="store_true",
         help="Include half-resolution VAEs for tiled decode.",
@@ -212,6 +228,9 @@ def main() -> None:
         compute_precision=compute_precision,
         compression=compression,
         overwrite=args.overwrite,
+        model_source=args.model_source,
+        model_cache_dir=args.model_cache_dir,
+        local_files_only=args.local_files_only,
     )
 
     if args.dry_run:

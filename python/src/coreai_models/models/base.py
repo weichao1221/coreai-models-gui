@@ -13,6 +13,7 @@ import re
 from abc import abstractmethod
 from collections.abc import Callable
 from functools import wraps
+from pathlib import Path
 from typing import TypeVar, cast
 
 import torch
@@ -440,10 +441,14 @@ class BaseForCausalLM(torch.nn.Module):
                 Use for multimodal checkpoints where text weights live under
                 a prefix (e.g. ``"language_model."``).
         """
-        model_dir = snapshot_download(
-            huggingface_model_id,
-            allow_patterns=["*.safetensors", "*.safetensors.index.json", "config.json"],
-        )
+        local_model_path = Path(huggingface_model_id).expanduser()
+        if local_model_path.exists():
+            model_dir = str(local_model_path)
+        else:
+            model_dir = snapshot_download(
+                huggingface_model_id,
+                allow_patterns=["*.safetensors", "*.safetensors.index.json", "config.json"],
+            )
 
         raw_config = AutoConfig.from_pretrained(model_dir)
         hf_config = getattr(raw_config, hf_config_attr) if hf_config_attr else raw_config

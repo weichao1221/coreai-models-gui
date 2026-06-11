@@ -15,9 +15,12 @@ Thumbs.db
 
 # Build artifacts
 .build/
+.swiftpm/
+exports/
 default.profraw
 
 # Python
+.venv/
 __pycache__/
 *.py[cod]
 *.egg-info/

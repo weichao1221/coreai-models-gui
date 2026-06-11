@@ -7,16 +7,19 @@ import glob
 from pathlib import Path
 from typing import Any
 
-import huggingface_hub
 import safetensors
 import torch
+
+from coreai_models.model_sources import resolve_model_source
 
 
 def _download_from_huggingface(huggingface_model_id: str) -> Path:
     """
     Download model from HuggingFace hub then return local path.
+    从HuggingFace集线器下载模型，然后返回本地路径。
 
     HuggingFace manages local cache, so will not re-download if already cached
+    HuggingFace管理本地缓存，因此如果已缓存，则不会重新下载
     """
     allow_patterns = [
         "*.json",
@@ -29,11 +32,11 @@ def _download_from_huggingface(huggingface_model_id: str) -> Path:
         "*.jsonl",
         "*.jinja",
     ]
-    path_str = huggingface_hub.snapshot_download(
+    path_str = resolve_model_source(
         huggingface_model_id,
         allow_patterns=allow_patterns,
     )
-    return Path(path_str)
+    return path_str
 
 
 def load_named_tensors_from_weight_files(
@@ -60,6 +63,13 @@ def resolve_rope_theta(config: Any, default: float | None = None) -> float | Non
     attribute first, then the new dicts, and falls back to `default` if none
     is found. Callers that need to know whether RoPE scaling is in effect
     should use `is_default_rope_scaling()`.
+
+    在HuggingFace变压器版本中定位RoPE theta。
+    变压器≥ 4.x将`config.rope_theta`移动到`config.rope_parameters`
+    （并在`config.rope_scaling`中镜像）。 这个助手检查遗产
+    先是属性，然后是新字典，如果没有，则返回“默认”
+    被发现。 需要了解RoPE缩放是否生效的呼叫者
+    应该使用`is_default_rope_scaling()`。
     """
     theta = getattr(config, "rope_theta", None)
     if theta is not None:
@@ -80,6 +90,15 @@ def is_default_rope_scaling(config: Any) -> bool:
     `{"rope_type": "default", ...}` even when no scaling is in effect. This
     helper lets callers guard against *actual* scaling (linear, yarn, …)
     without tripping on the benign default-shaped dict.
+
+    较新的HuggingFace配置总是填充`rope_scaling`
+
+    `{"rope_type": "默认", ...}` 即使没有有效缩放。 这
+
+    助手让呼叫者防范*实际*缩放（线性、纱线......）
+
+    不绊倒良性默认形状的字典。
+
     """
     scaling = getattr(config, "rope_scaling", None)
     if scaling is None:

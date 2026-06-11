@@ -47,6 +47,8 @@ dependencies = [
 "coreai.llm.eval" = "coreai_models.llm.eval:main"
 "coreai.diffusion.export" = "coreai_models.diffusion.export:main"
 "coreai.model.registry" = "coreai_models.model_registry:main"
+"coreai.model.download" = "coreai_models.model_download:main"
+"coreai.utility.export" = "coreai_models.utility_export:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/coreai_models"]

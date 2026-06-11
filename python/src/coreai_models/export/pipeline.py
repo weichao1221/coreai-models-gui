@@ -42,6 +42,7 @@ from coreai_models.export.presets import (
     DEFAULT_MACOS_COMPRESSION_PRESET,
     get_preset,
 )
+from coreai_models.model_sources import ModelSource, resolve_model_source
 from coreai_models.models.registry import get_model_entry
 from coreai_models.primitives.macos.cache import KVCache
 
@@ -61,6 +62,10 @@ class ExportConfig:
     output_name: str | None = None
     num_layers: int | None = None
     overwrite: bool = False
+    model_source: ModelSource = "huggingface"
+    model_cache_dir: str | None = None
+    local_files_only: bool = False
+    model_load_path: str | None = None
     # Optional prebuilt coreai-opt config (KMeansPalettizerConfig or
     # QuantizerConfig) loaded from a user-provided YAML. When set, the pipeline
     # uses this directly and ignores `compression` for config resolution
@@ -128,8 +133,17 @@ def export_model(config_or_model_id: ExportConfig | str) -> str:
 async def _async_export_model(config: ExportConfig) -> str:
     """Async implementation of export_model."""
 
+    model_reference = config.model_load_path or str(
+        resolve_model_source(
+            config.hf_model_id,
+            source=config.model_source,
+            cache_dir=config.model_cache_dir,
+            local_files_only=config.local_files_only,
+        )
+    )
+
     # ---- 1. Resolve model class ----
-    hf_config = AutoConfig.from_pretrained(config.hf_model_id)
+    hf_config = AutoConfig.from_pretrained(model_reference)
     model_type = getattr(hf_config, "model_type", None)
     if model_type is None:
         raise ValueError(
@@ -176,7 +190,7 @@ async def _async_export_model(config: ExportConfig) -> str:
             layer_mmap_dir = os.path.join(temp_dir, "layers")
             os.makedirs(layer_mmap_dir, exist_ok=True)
             model = model_class.from_hf_memory_efficient(
-                config.hf_model_id,
+                model_reference,
                 max_context_length=max_context_length,
                 target_dtype=target_dtype,
                 mmap_path=layer_mmap_dir,
@@ -186,7 +200,7 @@ async def _async_export_model(config: ExportConfig) -> str:
             )
         else:
             model = model_class.from_hf(
-                config.hf_model_id,
+                model_reference,
                 max_context_length=max_context_length,
                 target_dtype=target_dtype,
                 num_layers=config.num_layers,
@@ -245,7 +259,7 @@ async def _async_export_model(config: ExportConfig) -> str:
             }
 
             def get_calibration_data():  # type: ignore[no-untyped-def]
-                tokenizer = AutoTokenizer.from_pretrained(config.hf_model_id)
+                tokenizer = AutoTokenizer.from_pretrained(model_reference)
                 return get_c4(tokenizer)
 
             quantizer_mmap_dir: str | None = None
@@ -341,6 +355,7 @@ async def _async_export_model(config: ExportConfig) -> str:
             hf_config=hf_config,
             compression=config.compression,
             name=output_name,
+            tokenizer_model_id=model_reference,
         )
 
     logger.info(f"Export complete: {bundle_path}")

@@ -108,6 +108,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Custom output filename (without extension)",
     )
     parser.add_argument(
+        "--model-source",
+        choices=["huggingface", "modelscope"],
+        default="huggingface",
+        help="Remote source for model files (default: huggingface).",
+    )
+    parser.add_argument(
+        "--model-cache-dir",
+        default=None,
+        help="Optional cache directory for downloaded model files.",
+    )
+    parser.add_argument(
+        "--local-files-only",
+        action="store_true",
+        help="Use already cached local files and do not contact the remote source.",
+    )
+    parser.add_argument(
         "--num-layers",
         type=int,
         default=None,
@@ -349,6 +365,9 @@ def _resolve_export_config(args: argparse.Namespace) -> ExportConfig:
         output_name=args.output_name,
         num_layers=args.num_layers,
         overwrite=args.overwrite,
+        model_source=args.model_source,
+        model_cache_dir=args.model_cache_dir,
+        local_files_only=args.local_files_only,
         compression_config_object=compression_config_object,
     )
 
